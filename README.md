@@ -47,9 +47,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 If the input CSV has several rows, the most recently published version is used.
 
-**Deployment:** the service runs on an RRZE cloud VM with Docker. On the VM,
-`deploy/setup_vm.sh` installs Docker, pulls this repository, builds the image and starts
-the container (restarts automatically).
+**Deployment:** the service runs on an RRZE cloud VM (Ubuntu 24.04, 1 vCPU, 2 GB RAM).
+Its 2.4 GB disk is too small for the Docker image, so `deploy/setup_vm.sh` installs the
+service in a Python virtual environment as a systemd service (starts on boot, restarts on
+failure). Re-running the script updates the VM to the latest code on GitHub. The
+`Dockerfile` remains for machines with more disk space.
 
 ## How to build the dataset
 
