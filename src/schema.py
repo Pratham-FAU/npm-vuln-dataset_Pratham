@@ -43,7 +43,7 @@ def _count(name, required):
 def core_columns():
     cols = [
         ("purl", "TEXT",
-         "NOT NULL UNIQUE CHECK (purl LIKE 'pkg:npm/%@%' AND length(purl) <= 2048)"),
+         "NOT NULL CHECK (purl LIKE 'pkg:npm/%@%' AND length(purl) <= 2048)"),
         _timestamp("package_created_at"),
         _timestamp("published_at"),
         _count("unpacked_size", required=False),
@@ -95,6 +95,9 @@ def column_names():
 def create_table_sql():
     lines = [f"    {name} {sqltype} {constraint}".rstrip()
              for name, sqltype, constraint in all_columns()]
+    # A version that is still current at several prediction dates appears once per date,
+    # each time with the features and targets as of that date.
+    lines.append("    UNIQUE (purl, prediction_date)")
     return f"CREATE TABLE {TABLE} (\n" + ",\n".join(lines) + "\n);\n"
 
 

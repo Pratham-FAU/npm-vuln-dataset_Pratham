@@ -1,5 +1,5 @@
 CREATE TABLE package_version_record (
-    purl TEXT NOT NULL UNIQUE CHECK (purl LIKE 'pkg:npm/%@%' AND length(purl) <= 2048),
+    purl TEXT NOT NULL CHECK (purl LIKE 'pkg:npm/%@%' AND length(purl) <= 2048),
     package_created_at TEXT NOT NULL CHECK (package_created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     published_at TEXT NOT NULL CHECK (published_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     unpacked_size INTEGER CHECK (unpacked_size >= 0),
@@ -226,5 +226,6 @@ CREATE TABLE package_version_record (
     prediction_date TEXT NOT NULL CHECK (date(prediction_date) IS prediction_date),
     package_name TEXT NOT NULL,
     github_repo TEXT,
-    collected_at TEXT NOT NULL CHECK (collected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+    collected_at TEXT NOT NULL CHECK (collected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    UNIQUE (purl, prediction_date)
 );

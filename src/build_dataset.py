@@ -1,7 +1,7 @@
 """Build the training dataset: one row per npm package version at a prediction date.
 
 Usage (from the repository root):
-    python3 src/build_dataset.py                    # default: 300 packages, 9 prediction dates
+    python3 src/build_dataset.py                    # default: 700 packages, 25 monthly dates
     python3 src/build_dataset.py --packages 50      # smaller, faster run
     GITHUB_TOKEN=... python3 src/build_dataset.py   # also fill the GitHub issue/PR columns
 
@@ -30,7 +30,7 @@ from util import OUTCOME, ROOT, add_months, format_ts, utc_date
 DATA_DIR = ROOT / "data"
 
 
-def default_prediction_dates(today, count=9, step_months=3):
+def default_prediction_dates(today, count=25, step_months=1):
     """The latest first-of-month whose 90-day outcome window is already over,
     then every `step_months` before it."""
     latest = utc_date(today.year, today.month)
@@ -135,7 +135,7 @@ def write_outputs(rows):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--packages", type=int, default=300, help="number of packages to sample")
+    ap.add_argument("--packages", type=int, default=700, help="number of packages to sample")
     ap.add_argument("--seed", type=int, default=42, help="random seed for the package sample")
     ap.add_argument("--packages-file", help="use this list of package names instead of sampling")
     ap.add_argument("--prediction-dates", help="comma-separated YYYY-MM-01 dates")
@@ -184,8 +184,9 @@ def main():
             print(f"    skipped: {e}")
             continue
         for r in new_rows:
-            if r["purl"] not in seen:  # purl must be unique: same version at two dates -> keep first
-                seen.add(r["purl"])
+            key = (r["purl"], r["prediction_date"])
+            if key not in seen:
+                seen.add(key)
                 rows.append(r)
 
     db_path = write_outputs(rows)

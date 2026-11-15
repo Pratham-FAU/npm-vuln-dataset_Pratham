@@ -1,7 +1,8 @@
-# npm vulnerability prediction – training dataset
+# npm vulnerability prediction
 
-PCOM Homework 3. A training dataset built from public sources, following the class
-record schema (PCOM-01). **One row = one npm package version at a prediction date.**
+PCOM course project: a training dataset built from public sources following the class
+record schema (PCOM-01), a prediction model, and the prediction service for the
+competition rounds. **One row = one npm package version at a prediction date.**
 The goal column group is the number of new GitHub-reviewed security advisories (GHSAs) for
 the package in the 90 days after the prediction date, split by severity.
 
@@ -20,12 +21,42 @@ the package in the 90 days after the prediction date, split by severity.
 | `src/summarize.py` | Prints a summary of the dataset |
 | `packages/popular.txt` | Popular packages added to the sample |
 
-## How to run
+## Prediction (Homework 5/6)
+
+**Approach:** two-stage hurdle model with LightGBM.
+1. A classifier estimates the probability of at least one new advisory in 90 days.
+2. Poisson count models (one per severity, trained on rows with an advisory) estimate how
+   many. Severities with fewer than 15 examples use their average instead.
+
+Output = probability × expected count, per severity, so the result is one row with the five
+`target_ghsa_*_count_90d` columns. Features are built only from record-schema columns
+(`model/features.py`): log downloads and trends, release activity, GitHub activity,
+dependency counts, package age at release and advisory history.
+
+**Evaluation** (`model/metrics.json`): held-out packages from 2026 prediction dates, trained
+only on earlier dates. The classifier reaches ROC-AUC 0.74 against 0.60 for the rule
+"advisory in the last 12 months" and 0.64 for logistic regression.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m model.train                                   # retrain the model
+.venv/bin/python predict.py examples/input_express.csv out.csv    # prediction function
+.venv/bin/python main.py                                          # web service on :8000
+.venv/bin/python tests/fake_competition.py examples/input_express.csv   # end-to-end test
+```
+
+If the input CSV has several rows, the most recently published version is used.
+
+**Deployment:** the service runs on an RRZE cloud VM with Docker. On the VM,
+`deploy/setup_vm.sh` installs Docker, pulls this repository, builds the image and starts
+the container (restarts automatically).
+
+## How to build the dataset
 
 Requires Python 3.9+ and no extra packages.
 
 ```bash
-python3 src/build_dataset.py            # 300 packages, 9 prediction dates
+python3 src/build_dataset.py            # 700-package sample, 25 monthly prediction dates
 python3 src/summarize.py
 ```
 
@@ -53,10 +84,10 @@ run continues where it stopped.
 
 The schema leaves some points open. These are the choices made here:
 
-- **Prediction dates.** Quarterly dates (1st of a month) from 2024-08-01 to the latest
+- **Prediction dates.** Monthly dates (1st of a month) from 2024-08-01 to the latest
   month whose 90-day outcome window is already over. Each package contributes one row per
-  prediction date. Because `purl` must be unique, a version that is still current at a later
-  date is only kept once, at its first date.
+  prediction date; a version that is still current at several dates appears once per date
+  (unique key: `purl` + `prediction_date`), each time with the features as of that date.
 - **Months.** `M0` is the calendar month directly before the prediction date and `M11`
   is eleven months before `M0`. All months are UTC and end-exclusive.
 - **Selected version.** The most recently published stable (non-prerelease) version before
