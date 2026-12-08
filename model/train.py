@@ -2,7 +2,11 @@
 
 Stage 1: LightGBM classifier  -> probability of at least one new advisory in 90 days
 Stage 2: LightGBM Poisson     -> expected advisories per severity, given there is one
-Prediction = P(any) * E[count | any]
+Prediction = E[count | any] if P(any) > THRESHOLD, else 0
+
+The competition score is the Euclidean distance between predicted and true counts (not
+squared). Most packages get no advisory, so predicting 0 is hard to beat; the model only
+predicts counts when it is confident.
 
 Usage (from the repository root):
     .venv/bin/python -m model.train
@@ -38,6 +42,9 @@ CLASSIFIER_PARAMS = dict(n_estimators=300, learning_rate=0.03, num_leaves=15,
                          colsample_bytree=0.8, reg_lambda=1.0, verbose=-1, random_state=42)
 COUNT_PARAMS = dict(CLASSIFIER_PARAMS, objective="poisson", n_estimators=200, min_child_samples=20)
 MIN_NONZERO = 15  # fewer non-zero examples than this -> predict the average instead
+# Chosen on a validation split (non-test packages, trained on dates up to 2025-04,
+# scored on 2025-07..2025-10), not on the test set.
+THRESHOLD = 0.6
 
 
 def load():
@@ -48,8 +55,8 @@ def load():
 
 
 def fit_hurdle(X, y_counts, y_any):
-    pos_weight = (len(y_any) - y_any.sum()) / max(y_any.sum(), 1)
-    clf = lgb.LGBMClassifier(**CLASSIFIER_PARAMS, scale_pos_weight=pos_weight)
+    # No class weighting: it inflated the probabilities and made predictions too high.
+    clf = lgb.LGBMClassifier(**CLASSIFIER_PARAMS)
     clf.fit(X, y_any)
     positives = y_any == 1
     count_models = {}
@@ -64,10 +71,16 @@ def fit_hurdle(X, y_counts, y_any):
     return clf, count_models
 
 
-def predict_hurdle(clf, count_models, X):
+def predict_hurdle(clf, count_models, X, threshold=THRESHOLD):
     p_any = clf.predict_proba(X)[:, 1]
-    return p_any, pd.DataFrame({t: p_any * m.predict(X) for t, m in count_models.items()},
+    confident = (p_any > threshold).astype(float)
+    return p_any, pd.DataFrame({t: confident * m.predict(X) for t, m in count_models.items()},
                                index=X.index)
+
+
+def competition_score(y_true, y_pred):
+    """Mean per-row Euclidean distance over the five targets (the Compy score)."""
+    return float(np.sqrt(((y_true.to_numpy() - y_pred.to_numpy()) ** 2).sum(axis=1)).mean())
 
 
 def count_errors(y_true, y_pred):
@@ -101,6 +114,10 @@ def evaluate(df, X, y_counts, y_any):
         direct[target] = reg.predict(Xte)
 
     yte = y_any[test]
+    zeros = y_counts[test] * 0
+    train_mean = pd.DataFrame([y_counts[train].mean()] * int(test.sum()), index=y_counts[test].index)
+    _, product = predict_hurdle(clf, count_models, Xte, threshold=-1)  # p * count, no threshold
+    product = product.mul(p_any, axis=0)
     report = {
         "train_rows": int(train.sum()), "test_rows": int(test.sum()),
         "test_positive_rate": float(yte.mean()),
@@ -114,11 +131,16 @@ def evaluate(df, X, y_counts, y_any):
             "LightGBM classifier (stage 1)": [
                 float(average_precision_score(yte, p_any)), float(roc_auc_score(yte, p_any))],
         },
+        "competition score (mean Euclidean distance, lower is better)": {
+            "always predict 0": competition_score(y_counts[test], zeros),
+            "predict training mean": competition_score(y_counts[test], train_mean),
+            "probability x count (no threshold)": competition_score(y_counts[test], product),
+            f"hurdle model with threshold {THRESHOLD} (ours)": competition_score(y_counts[test], counts),
+            "rows predicted non-zero": int((counts.sum(axis=1) > 0).sum()),
+        },
         "counts per severity (MAE / RMSE, lower is better)": {
-            "always predict 0": count_errors(y_counts[test], y_counts[test] * 0),
-            "predict training mean": count_errors(
-                y_counts[test], pd.DataFrame([y_counts[train].mean()] * int(test.sum()),
-                                             index=y_counts[test].index)),
+            "always predict 0": count_errors(y_counts[test], zeros),
+            "predict training mean": count_errors(y_counts[test], train_mean),
             "direct LightGBM Poisson": count_errors(y_counts[test], pd.DataFrame(direct, index=Xte.index)),
             "hurdle model (ours)": count_errors(y_counts[test], counts),
         },
@@ -142,7 +164,7 @@ def main():
     print("\nMost used features (stage 1):\n" + importance.head(15).to_string())
 
     joblib.dump({"feature_names": list(X.columns), "classifier": clf,
-                 "count_models": count_models}, OUT / "model.joblib", compress=3)
+                 "count_models": count_models, "threshold": THRESHOLD}, OUT / "model.joblib", compress=3)
     (OUT / "metrics.json").write_text(json.dumps(report, indent=2, default=int))
     print(f"\nSaved model/model.joblib and model/metrics.json")
 

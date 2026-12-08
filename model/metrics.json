@@ -12,9 +12,16 @@
       0.6382978723404256
     ],
     "LightGBM classifier (stage 1)": [
-      0.3068842888467911,
-      0.7375790813640758
+      0.3067105488781984,
+      0.7546348139853178
     ]
+  },
+  "competition score (mean Euclidean distance, lower is better)": {
+    "always predict 0": 0.27171214362384516,
+    "predict training mean": 0.30431371888396147,
+    "probability x count (no threshold)": 0.29092423953460755,
+    "hurdle model with threshold 0.6 (ours)": 0.27598497924728643,
+    "rows predicted non-zero": 5
   },
   "counts per severity (MAE / RMSE, lower is better)": {
     "always predict 0": {
@@ -30,25 +37,25 @@
       "RMSE": 0.399395994342018
     },
     "hurdle model (ours)": {
-      "MAE": 0.09182978253653686,
-      "RMSE": 0.39341781334083303
+      "MAE": 0.07025523372831968,
+      "RMSE": 0.4027908493064208
     }
   },
   "top_features_stage1": {
-    "unpacked_size": 314,
-    "package_age_at_release_days": 304,
-    "log_downloads_12m": 280,
-    "file_count": 251,
-    "downloads_trend": 246,
-    "dependency_count": 207,
-    "ghsa_total": 206,
-    "releases_12m": 168,
-    "dev_dependency_count": 158,
-    "log_downloads_3m": 156,
-    "log_downloads_M0": 136,
-    "releases_3m": 118,
-    "issues_opened_12m": 108,
-    "pull_requests_opened_12m": 105,
-    "log_downloads_M2": 91
+    "unpacked_size": 305,
+    "package_age_at_release_days": 275,
+    "log_downloads_12m": 253,
+    "ghsa_total": 249,
+    "file_count": 236,
+    "downloads_trend": 217,
+    "log_downloads_M0": 181,
+    "dev_dependency_count": 171,
+    "dependency_count": 169,
+    "releases_12m": 156,
+    "issues_opened_12m": 143,
+    "releases_3m": 142,
+    "log_downloads_3m": 137,
+    "log_downloads_M2": 101,
+    "download_days_observed_12m": 85
   }
 }

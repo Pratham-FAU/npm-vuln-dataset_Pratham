@@ -28,14 +28,20 @@ the package in the 90 days after the prediction date, split by severity.
 2. Poisson count models (one per severity, trained on rows with an advisory) estimate how
    many. Severities with fewer than 15 examples use their average instead.
 
-Output = probability × expected count, per severity, so the result is one row with the five
+The competition score is the Euclidean distance between predicted and true counts. Most
+packages get no advisory, so 0 is the best answer unless the model is confident: the counts
+are predicted only when the probability is above 0.6 (chosen on a validation split), and
+otherwise all five values are 0. The classifier uses no class weighting, so its
+probabilities stay realistic. The result is one row with the five
 `target_ghsa_*_count_90d` columns. Features are built only from record-schema columns
 (`model/features.py`): log downloads and trends, release activity, GitHub activity,
 dependency counts, package age at release and advisory history.
 
 **Evaluation** (`model/metrics.json`): held-out packages from 2026 prediction dates, trained
-only on earlier dates. The classifier reaches ROC-AUC 0.74 against 0.60 for the rule
-"advisory in the last 12 months" and 0.64 for logistic regression.
+only on earlier dates. The classifier reaches ROC-AUC 0.75 against 0.60 for the rule
+"advisory in the last 12 months" and 0.64 for logistic regression. On the competition
+score the model (0.276) is about equal to always predicting 0 (0.272) and better than
+probability × count (0.291) or the training mean (0.304).
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
