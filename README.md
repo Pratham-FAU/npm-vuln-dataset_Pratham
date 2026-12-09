@@ -38,10 +38,14 @@ probabilities stay realistic. The result is one row with the five
 dependency counts, package age at release and advisory history.
 
 **Evaluation** (`model/metrics.json`): held-out packages from 2026 prediction dates, trained
-only on earlier dates. The classifier reaches ROC-AUC 0.75 against 0.60 for the rule
+only on earlier dates. The classifier reaches ROC-AUC 0.78 against 0.55 for the rule
 "advisory in the last 12 months" and 0.64 for logistic regression. On the competition
-score the model (0.276) is about equal to always predicting 0 (0.272) and better than
-probability × count (0.291) or the training mean (0.304).
+score the model (0.291) is about equal to always predicting 0 (0.289) and better than
+probability × count (0.306) or the training mean (0.322).
+
+**Data cutoff:** only data up to June 2026 may be used, so training uses prediction dates
+up to 2026-03-01, whose 90-day outcome window ends before June (10,960 of the 13,968
+rows). Later rows stay in the dataset file but are not used by `model/train.py`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt

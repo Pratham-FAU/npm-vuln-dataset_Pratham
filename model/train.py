@@ -45,11 +45,15 @@ MIN_NONZERO = 15  # fewer non-zero examples than this -> predict the average ins
 # Chosen on a validation split (non-test packages, trained on dates up to 2025-04,
 # scored on 2025-07..2025-10), not on the test set.
 THRESHOLD = 0.6
+# Course rule: only data up to June 2026 may be used. The latest prediction date whose
+# 90-day outcome window ends before June is 2026-03-01 (window ends 2026-05-30).
+LAST_PREDICTION_DATE = "2026-03-01"
 
 
 def load():
     con = sqlite3.connect(DB)
-    df = pd.read_sql("SELECT * FROM package_version_record", con)
+    df = pd.read_sql("SELECT * FROM package_version_record WHERE prediction_date <= ?",
+                     con, params=(LAST_PREDICTION_DATE,))
     con.close()
     return df
 

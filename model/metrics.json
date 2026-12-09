@@ -1,61 +1,61 @@
 {
   "train_rows": 6548,
-  "test_rows": 882,
-  "test_positive_rate": 0.1598639455782313,
+  "test_rows": 327,
+  "test_positive_rate": 0.1620795107033639,
   "any_advisory (PR-AUC / ROC-AUC, higher is better)": {
     "rule: advisory in last 12 months": [
-      0.25095004297971046,
-      0.596692221552244
+      0.20163570406189915,
+      0.5484437405316072
     ],
     "logistic regression": [
-      0.2344526559921917,
-      0.6382978723404256
+      0.2349211751595727,
+      0.6357939677730341
     ],
     "LightGBM classifier (stage 1)": [
-      0.3067105488781984,
-      0.7546348139853178
+      0.32381974307592015,
+      0.7841895055777441
     ]
   },
   "competition score (mean Euclidean distance, lower is better)": {
-    "always predict 0": 0.27171214362384516,
-    "predict training mean": 0.30431371888396147,
-    "probability x count (no threshold)": 0.29092423953460755,
-    "hurdle model with threshold 0.6 (ours)": 0.27598497924728643,
-    "rows predicted non-zero": 5
+    "always predict 0": 0.2894859139871729,
+    "predict training mean": 0.32177489755393873,
+    "probability x count (no threshold)": 0.30602488274202094,
+    "hurdle model with threshold 0.6 (ours)": 0.29094637175912647,
+    "rows predicted non-zero": 1
   },
   "counts per severity (MAE / RMSE, lower is better)": {
     "always predict 0": {
-      "MAE": 0.06893424036281179,
-      "RMSE": 0.40180996399483787
+      "MAE": 0.07400611620795107,
+      "RMSE": 0.4319077939880748
     },
     "predict training mean": {
-      "MAE": 0.08197216577528996,
-      "RMSE": 0.39828339196910195
+      "MAE": 0.08692954778544328,
+      "RMSE": 0.42809440440256574
     },
     "direct LightGBM Poisson": {
-      "MAE": 0.07486723649005453,
-      "RMSE": 0.399395994342018
+      "MAE": 0.07870672017224452,
+      "RMSE": 0.42903399900754113
     },
     "hurdle model (ours)": {
-      "MAE": 0.07025523372831968,
-      "RMSE": 0.4027908493064208
+      "MAE": 0.07452137475843632,
+      "RMSE": 0.4320692497518709
     }
   },
   "top_features_stage1": {
-    "unpacked_size": 305,
-    "package_age_at_release_days": 275,
-    "log_downloads_12m": 253,
-    "ghsa_total": 249,
-    "file_count": 236,
-    "downloads_trend": 217,
-    "log_downloads_M0": 181,
-    "dev_dependency_count": 171,
-    "dependency_count": 169,
-    "releases_12m": 156,
-    "issues_opened_12m": 143,
-    "releases_3m": 142,
-    "log_downloads_3m": 137,
-    "log_downloads_M2": 101,
-    "download_days_observed_12m": 85
+    "unpacked_size": 297,
+    "package_age_at_release_days": 291,
+    "downloads_trend": 280,
+    "file_count": 273,
+    "log_downloads_12m": 241,
+    "dev_dependency_count": 219,
+    "ghsa_total": 207,
+    "dependency_count": 196,
+    "log_downloads_M0": 193,
+    "releases_12m": 180,
+    "releases_3m": 135,
+    "log_downloads_3m": 115,
+    "issues_opened_12m": 111,
+    "pull_requests_opened_12m": 111,
+    "log_downloads_M2": 100
   }
 }
