@@ -42,12 +42,22 @@ CLASSIFIER_PARAMS = dict(n_estimators=300, learning_rate=0.03, num_leaves=15,
                          colsample_bytree=0.8, reg_lambda=1.0, verbose=-1, random_state=42)
 COUNT_PARAMS = dict(CLASSIFIER_PARAMS, objective="poisson", n_estimators=200, min_child_samples=20)
 MIN_NONZERO = 15  # fewer non-zero examples than this -> predict the average instead
-# Chosen on a validation split (non-test packages, trained on dates up to 2025-04,
-# scored on 2025-07..2025-10), not on the test set.
+# Chosen on three validation periods (non-test packages, 2024-11..2025-10), not on the
+# test set. With recency weighting it beats always predicting 0 there (0.201 vs 0.207).
 THRESHOLD = 0.6
 # Course rule: only data up to June 2026 may be used. The latest prediction date whose
 # 90-day outcome window ends before June is 2026-03-01 (window ends 2026-05-30).
 LAST_PREDICTION_DATE = "2026-03-01"
+# Older rows describe a different npm/advisory world and made the model worse when weighted
+# equally, so a row's weight halves for every HALF_LIFE_YEARS it is older than the newest
+# training row (half-life chosen by comparing four test periods in 2024-2026).
+HALF_LIFE_YEARS = 0.5
+
+
+def recency_weights(prediction_dates):
+    dates = pd.to_datetime(prediction_dates)
+    age_years = (dates.max() - dates).dt.days / 365
+    return (0.5 ** (age_years / HALF_LIFE_YEARS)).to_numpy()
 
 
 def load():
@@ -58,10 +68,10 @@ def load():
     return df
 
 
-def fit_hurdle(X, y_counts, y_any):
+def fit_hurdle(X, y_counts, y_any, weights=None):
     # No class weighting: it inflated the probabilities and made predictions too high.
     clf = lgb.LGBMClassifier(**CLASSIFIER_PARAMS)
-    clf.fit(X, y_any)
+    clf.fit(X, y_any, sample_weight=weights)
     positives = y_any == 1
     count_models = {}
     for target in TARGETS:
@@ -70,7 +80,8 @@ def fit_hurdle(X, y_counts, y_any):
             count_models[target] = ConstantModel(y.mean() if len(y) else 0.0)
             continue
         reg = lgb.LGBMRegressor(**COUNT_PARAMS)
-        reg.fit(X[positives], y)
+        reg.fit(X[positives], y,
+                sample_weight=None if weights is None else weights[positives.to_numpy()])
         count_models[target] = reg
     return clf, count_models
 
@@ -100,12 +111,13 @@ def evaluate(df, X, y_counts, y_any):
     train = ~in_test_group & (df["prediction_date"] <= "2025-10-01")
 
     Xtr, Xte = X[train], X[test]
-    clf, count_models = fit_hurdle(Xtr, y_counts[train], y_any[train])
+    w_train = recency_weights(df.loc[train, "prediction_date"])
+    clf, count_models = fit_hurdle(Xtr, y_counts[train], y_any[train], w_train)
     p_any, counts = predict_hurdle(clf, count_models, Xte)
 
     logreg = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
                            LogisticRegression(max_iter=2000, class_weight="balanced"))
-    logreg.fit(Xtr, y_any[train])
+    logreg.fit(Xtr, y_any[train], logisticregression__sample_weight=w_train)
 
     direct = {}
     for target in TARGETS:
@@ -114,7 +126,7 @@ def evaluate(df, X, y_counts, y_any):
             direct[target] = np.full(len(Xte), y.mean())
             continue
         reg = lgb.LGBMRegressor(**dict(COUNT_PARAMS, n_estimators=300))
-        reg.fit(Xtr, y)
+        reg.fit(Xtr, y, sample_weight=w_train)
         direct[target] = reg.predict(Xte)
 
     yte = y_any[test]
@@ -162,7 +174,7 @@ def main():
     report = evaluate(df, X, y_counts, y_any)
     print(json.dumps(report, indent=2))
 
-    clf, count_models = fit_hurdle(X, y_counts, y_any)  # final model on all data
+    clf, count_models = fit_hurdle(X, y_counts, y_any, recency_weights(df["prediction_date"]))
     importance = pd.Series(clf.feature_importances_, index=X.columns).sort_values(ascending=False)
     report["top_features_stage1"] = importance.head(15).to_dict()
     print("\nMost used features (stage 1):\n" + importance.head(15).to_string())

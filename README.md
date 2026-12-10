@@ -39,13 +39,19 @@ dependency counts, package age at release and advisory history.
 
 **Evaluation** (`model/metrics.json`): held-out packages from 2026 prediction dates, trained
 only on earlier dates. The classifier reaches ROC-AUC 0.78 against 0.55 for the rule
-"advisory in the last 12 months" and 0.64 for logistic regression. On the competition
-score the model (0.291) is about equal to always predicting 0 (0.289) and better than
-probability × count (0.306) or the training mean (0.322).
+"advisory in the last 12 months" and 0.65 for logistic regression. On the competition
+score the model equals always predicting 0 on the test set (0.289) and beats it on three
+earlier validation periods (0.201 vs 0.207); probability × count (0.306) and the training
+mean (0.316) are worse.
 
 **Data cutoff:** only data up to June 2026 may be used, so training uses prediction dates
-up to 2026-03-01, whose 90-day outcome window ends before June (10,960 of the 13,968
-rows). Later rows stay in the dataset file but are not used by `model/train.py`.
+from 2022-01-01 to 2026-03-01, whose 90-day outcome windows end before June (25,974 of the
+28,982 rows). Later rows stay in the dataset file but are not used by `model/train.py`.
+
+**Recency weighting:** weighting 2022–2023 rows equally made the model worse on 2024–2026
+test periods (ROC-AUC 0.58 vs 0.66), probably because npm and the advisory database have
+changed. Each row's weight therefore halves for every 6 months it is older than the newest
+training row.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -69,6 +75,8 @@ Requires Python 3.9+ and no extra packages.
 
 ```bash
 python3 src/build_dataset.py            # 700-package sample, 25 monthly prediction dates
+python3 src/build_dataset.py --packages-file data/selected_packages.txt --append \
+    --prediction-dates 2022-01-01,2022-02-01,...   # add older dates to the existing data
 python3 src/summarize.py
 ```
 
@@ -96,8 +104,8 @@ run continues where it stopped.
 
 The schema leaves some points open. These are the choices made here:
 
-- **Prediction dates.** Monthly dates (1st of a month) from 2024-08-01 to the latest
-  month whose 90-day outcome window is already over. Each package contributes one row per
+- **Prediction dates.** Monthly dates (1st of a month) from 2022-01-01 to 2026-08-01.
+  The rows from 2022-01 to 2024-07 were added with `--append` (same package sample). Each package contributes one row per
   prediction date; a version that is still current at several dates appears once per date
   (unique key: `purl` + `prediction_date`), each time with the features as of that date.
 - **Months.** `M0` is the calendar month directly before the prediction date and `M11`

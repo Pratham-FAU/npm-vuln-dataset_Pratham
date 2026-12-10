@@ -111,6 +111,17 @@ def build_rows(name, advisories, prediction_dates, github, collected_at):
     return rows
 
 
+def read_existing_rows():
+    db_path = DATA_DIR / "training_data.sqlite"
+    if not db_path.exists():
+        return []
+    con = sqlite3.connect(db_path)
+    con.row_factory = sqlite3.Row
+    rows = [dict(r) for r in con.execute(f"SELECT * FROM {schema.TABLE}")]
+    con.close()
+    return rows
+
+
 def write_outputs(rows):
     columns = schema.column_names()
     (ROOT / "schema.sql").write_text(schema.create_table_sql())
@@ -142,6 +153,8 @@ def main():
     ap.add_argument("--no-github", action="store_true", help="skip GitHub even if a token is set")
     ap.add_argument("--github-cache-only", action="store_true",
                     help="use GitHub data downloaded so far, without calling GitHub")
+    ap.add_argument("--append", action="store_true",
+                    help="keep the rows already in data/training_data.sqlite and add the new ones")
     args = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)  # show progress even when output is redirected
 
@@ -188,6 +201,12 @@ def main():
             if key not in seen:
                 seen.add(key)
                 rows.append(r)
+
+    if args.append:
+        old = read_existing_rows()
+        print(f"Keeping {len(old)} existing rows")
+        rows = [r for r in old if (r["purl"], r["prediction_date"]) not in seen] + rows
+        rows.sort(key=lambda r: (r["package_name"] or "", r["prediction_date"]))
 
     db_path = write_outputs(rows)
     print(f"\nWrote {len(rows)} rows to {db_path.relative_to(ROOT)} and data/training_data.csv")
