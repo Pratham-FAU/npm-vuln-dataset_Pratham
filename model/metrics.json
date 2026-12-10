@@ -20,7 +20,7 @@
     "always predict 0": 0.2894859139871729,
     "predict training mean": 0.3155402680232005,
     "probability x count (no threshold)": 0.3056023477896551,
-    "hurdle model with threshold 0.6 (ours)": 0.2894859139871729,
+    "threshold 0.6, p x count capped at 2.0 (ours)": 0.2894859139871729,
     "rows predicted non-zero": 0
   },
   "counts per severity (MAE / RMSE, lower is better)": {

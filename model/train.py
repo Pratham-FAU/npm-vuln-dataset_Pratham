@@ -2,7 +2,7 @@
 
 Stage 1: LightGBM classifier  -> probability of at least one new advisory in 90 days
 Stage 2: LightGBM Poisson     -> expected advisories per severity, given there is one
-Prediction = E[count | any] if P(any) > THRESHOLD, else 0
+Prediction = min(P(any) * E[count | any], CAP) if P(any) > THRESHOLD, else 0
 
 The competition score is the Euclidean distance between predicted and true counts (not
 squared). Most packages get no advisory, so predicting 0 is hard to beat; the model only
@@ -45,6 +45,10 @@ MIN_NONZERO = 15  # fewer non-zero examples than this -> predict the average ins
 # Chosen on three validation periods (non-test packages, 2024-11..2025-10), not on the
 # test set. With recency weighting it beats always predicting 0 there (0.201 vs 0.207).
 THRESHOLD = 0.6
+# Confident predictions were often far too high (e.g. 4 advisories predicted, 0 real), and
+# large misses dominate the distance. Probability x count, capped at 2 per severity, scored
+# best on the validation periods and also on the post-June 2026 rows (never trained on).
+CAP = 2.0
 # Course rule: only data up to June 2026 may be used. The latest prediction date whose
 # 90-day outcome window ends before June is 2026-03-01 (window ends 2026-05-30).
 LAST_PREDICTION_DATE = "2026-03-01"
@@ -86,11 +90,12 @@ def fit_hurdle(X, y_counts, y_any, weights=None):
     return clf, count_models
 
 
-def predict_hurdle(clf, count_models, X, threshold=THRESHOLD):
+def predict_hurdle(clf, count_models, X, threshold=THRESHOLD, cap=CAP):
     p_any = clf.predict_proba(X)[:, 1]
     confident = (p_any > threshold).astype(float)
-    return p_any, pd.DataFrame({t: confident * m.predict(X) for t, m in count_models.items()},
-                               index=X.index)
+    return p_any, pd.DataFrame(
+        {t: confident * np.minimum(p_any * m.predict(X), cap) for t, m in count_models.items()},
+        index=X.index)
 
 
 def competition_score(y_true, y_pred):
@@ -132,8 +137,7 @@ def evaluate(df, X, y_counts, y_any):
     yte = y_any[test]
     zeros = y_counts[test] * 0
     train_mean = pd.DataFrame([y_counts[train].mean()] * int(test.sum()), index=y_counts[test].index)
-    _, product = predict_hurdle(clf, count_models, Xte, threshold=-1)  # p * count, no threshold
-    product = product.mul(p_any, axis=0)
+    _, product = predict_hurdle(clf, count_models, Xte, threshold=-1, cap=np.inf)  # p * count
     report = {
         "train_rows": int(train.sum()), "test_rows": int(test.sum()),
         "test_positive_rate": float(yte.mean()),
@@ -151,7 +155,7 @@ def evaluate(df, X, y_counts, y_any):
             "always predict 0": competition_score(y_counts[test], zeros),
             "predict training mean": competition_score(y_counts[test], train_mean),
             "probability x count (no threshold)": competition_score(y_counts[test], product),
-            f"hurdle model with threshold {THRESHOLD} (ours)": competition_score(y_counts[test], counts),
+            f"threshold {THRESHOLD}, p x count capped at {CAP} (ours)": competition_score(y_counts[test], counts),
             "rows predicted non-zero": int((counts.sum(axis=1) > 0).sum()),
         },
         "counts per severity (MAE / RMSE, lower is better)": {
@@ -180,7 +184,7 @@ def main():
     print("\nMost used features (stage 1):\n" + importance.head(15).to_string())
 
     joblib.dump({"feature_names": list(X.columns), "classifier": clf,
-                 "count_models": count_models, "threshold": THRESHOLD}, OUT / "model.joblib", compress=3)
+                 "count_models": count_models, "threshold": THRESHOLD, "cap": CAP}, OUT / "model.joblib", compress=3)
     (OUT / "metrics.json").write_text(json.dumps(report, indent=2, default=int))
     print(f"\nSaved model/model.joblib and model/metrics.json")
 

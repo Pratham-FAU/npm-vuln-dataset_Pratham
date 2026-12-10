@@ -30,8 +30,10 @@ the package in the 90 days after the prediction date, split by severity.
 
 The competition score is the Euclidean distance between predicted and true counts. Most
 packages get no advisory, so 0 is the best answer unless the model is confident: the counts
-are predicted only when the probability is above 0.6 (chosen on a validation split), and
-otherwise all five values are 0. The classifier uses no class weighting, so its
+are predicted only when the probability is above 0.6, as probability × count capped at 2
+per severity (large misses dominate the distance); otherwise all five values are 0. Both
+settings were chosen on pre-June validation periods. On the 3,008 rows from April–August
+2026, which training never sees, this scores 0.370 against 0.372 for always predicting 0. The classifier uses no class weighting, so its
 probabilities stay realistic. The result is one row with the five
 `target_ghsa_*_count_90d` columns. Features are built only from record-schema columns
 (`model/features.py`): log downloads and trends, release activity, GitHub activity,

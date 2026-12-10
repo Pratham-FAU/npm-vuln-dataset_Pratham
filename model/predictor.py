@@ -18,18 +18,21 @@ class Predictor:
         self.classifier = bundle["classifier"]
         self.count_models = bundle["count_models"]
         self.threshold = bundle.get("threshold", 0.0)
+        self.cap = bundle.get("cap", np.inf)
 
     def predict_rows(self, raw: pd.DataFrame) -> pd.DataFrame:
         """Count per severity for every input row.
 
         The competition scores the distance to the true counts, and most packages get no
         advisory, so 0 is the best answer unless the classifier is confident. Only rows with
-        P(any advisory) above the threshold get the count models' prediction."""
+        P(any advisory) above the threshold get probability x count, capped per severity
+        because large misses dominate the distance."""
         X = build_features(raw)[self.feature_names]
-        confident = self.classifier.predict_proba(X)[:, 1] > self.threshold
+        p_any = self.classifier.predict_proba(X)[:, 1]
         out = pd.DataFrame(index=raw.index)
         for target in TARGETS:
-            out[target] = np.where(confident, self.count_models[target].predict(X), 0.0)
+            value = np.minimum(p_any * self.count_models[target].predict(X), self.cap)
+            out[target] = np.where(p_any > self.threshold, value, 0.0)
         return out
 
     def predict(self, raw: pd.DataFrame) -> pd.DataFrame:
